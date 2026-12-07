@@ -8,7 +8,6 @@ includes("config.lua")
 add_requires("gtest")
 
 local gtest_groups = {
-    "xmake-project",
     "testrun"
 }
 
@@ -18,7 +17,7 @@ target("tests")
 
     set_kind("binary")
     set_targetdir("$(builddir)/$(plat)/$(arch)/$(mode)/test")
-    add_deps("xmake-project")
+    add_deps("dluxfs")
     add_packages("gtest")
 
     before_build(function ()
@@ -27,7 +26,6 @@ target("tests")
     end)
 
     on_install(function () end)
-    apply_current_platform_target_config()
 
     add_files("main.cpp")
     apply_gtest_summary_config("tests", gtest_groups)
