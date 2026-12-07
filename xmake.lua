@@ -6,10 +6,7 @@ local export_headers_import_options = {rootdir = os.scriptdir(), anonymous = tru
 
 -- 对外包依赖的唯一清单，每项填写 XMake 依赖规格字符串，例如 "fmt >=10.2.1"。
 -- 此表同时驱动 add_requires、target 的 add_packages 和发布 metadata；新增依赖只需在这里登记。
-local package_dependencies = {
-    common = {},
-    linux = {}
-}
+local package_dependencies = {}
 
 
 set_version(version)
@@ -27,13 +24,8 @@ set_configdir("$(builddir)/config/")
 add_configfiles("src/config.h.in", "src/globalmacros.h.in")
 
 
-local active_package_dependencies = {}
-
-local function enable_package_dependencies(requirements)
-    for _, requirement in ipairs(requirements) do
-        add_requires(requirement)
-        table.insert(active_package_dependencies, requirement)
-    end
+for _, requirement in ipairs(package_dependencies) do
+    add_requires(requirement)
 end
 
 local function package_name_from_spec(requirement)
@@ -43,10 +35,6 @@ local function package_name_from_spec(requirement)
     end
     return name
 end
-
-enable_package_dependencies(package_dependencies.common)
-enable_package_dependencies(package_dependencies.linux)
-
 
 option("with_gtest")
     set_default(false)
@@ -84,7 +72,7 @@ end
 target(project_name)
     set_kind(build_shared and "shared" or "static")
 
-    for _, requirement in ipairs(active_package_dependencies) do
+    for _, requirement in ipairs(package_dependencies) do
         add_packages(package_name_from_spec(requirement), {public = true})
     end
 
@@ -112,10 +100,7 @@ target(project_name)
             package_name = project_name,
             macro_prefix = macro_prefix,
             version = release_version,
-            dependencies = {
-                common = dependency_specs(package_dependencies.common),
-                linux = dependency_specs(package_dependencies.linux)
-            }
+            dependencies = dependency_specs(package_dependencies)
         }) .. "\n")
     end)
 
