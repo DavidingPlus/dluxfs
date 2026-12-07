@@ -1,5 +1,4 @@
-# Template: https://github.com/actions/starter-workflows/blob/main/ci/cmake-multi-platform.yml
-# Build On Multiple Platform
+# Build dluxfs for Linux x86_64 and ARM64.
 name: Build
 
 on:
@@ -15,12 +14,6 @@ jobs:
     strategy:
       matrix:
         include:
-          - os: windows
-            arch: x86_64
-            plat: windows
-            xmake-arch: x64
-            runs-on: windows-latest
-
           - os: ubuntu
             arch: x86_64
             plat: linux
