@@ -1,11 +1,6 @@
--- 这个脚本只服务于“发布阶段”的头文件导出。开发阶段仍然直接使用 src/ 下的原始头文件，不改源码里的 include 写法。到 install/package 时，再生成一份导出头文件树，并把其中的 quoted include 重写为稳定的发布路径，例如：#include "acceptor.h" 变成：#include "muduo-core/core/acceptor.h"
+-- 这个脚本只服务于“发布阶段”的头文件导出。开发阶段仍然直接使用 src/ 下的原始头文件，不改源码里的 include 写法。到 install/package 时，再生成一份导出头文件树，并把其中的 quoted include 重写为稳定的发布路径，例如：#include "globalmacros.h" 变成：#include "dluxfs/globalmacros.h"
 -- manifest 会在一次 xmake 运行里重复使用，所以做一层缓存，避免每个 hook 都重新扫描整个 src/**.h。
 local public_header_manifest = nil
-
--- 统一把路径转成绝对路径并规范成 "/" 分隔，避免 Windows/Linux 路径分隔符不同导致查表失败。
-local function normalize_path(filepath)
-    return path.absolute(filepath):gsub("\\", "/")
-end
 
 -- 发布前缀直接取 target 名称，这样脚本不会硬编码死。如果以后 target 改名，导出路径会自动跟着变。
 local function get_public_header_prefix(target)
@@ -17,7 +12,7 @@ local function add_generated_public_header(manifest, public_header_prefix, filen
     local entry = {
         relative = filename,
         source = "$(builddir)/config/" .. filename,
-        install = (public_header_prefix .. "/" .. filename):gsub("\\", "/"),
+        install = public_header_prefix .. "/" .. filename,
         generated = true,
     }
 
@@ -42,13 +37,12 @@ local function get_public_header_manifest(target)
     }
 
     -- 导出结构保留 src/ 下的相对层级。例如：
-    -- src/core/tcpserver.h  -> muduo-core/core/tcpserver.h
-    -- src/utils/callbacks.h -> muduo-core/utils/callbacks.h
+    -- src/dluxfs.h -> dluxfs/dluxfs.h；子目录中的头文件同样保留相对路径。
     -- 这样发布目录和源码目录的语义保持一致，调试、排查和维护都更直接。
     for _, header in ipairs(os.files("src/**.h")) do
-        local relative = path.relative(header, "src"):gsub("\\", "/")
-        local source = normalize_path(header)
-        local install = (public_header_prefix .. "/" .. relative):gsub("\\", "/")
+        local relative = path.relative(header, "src")
+        local source = path.absolute(header)
+        local install = public_header_prefix .. "/" .. relative
         local entry = {
             relative = relative,
             source = source,
@@ -84,11 +78,11 @@ local function get_public_header_manifest(target)
 end
 
 -- 把源码里的 #include "xxx" 解析到“实际指向的 public header”。解析顺序尽量贴近编译器处理 quoted include 的直觉：
--- 1. 先看当前头文件所在目录。例如 src/core/tcpserver.h 中的 "acceptor.h" 应先命中 src/core/acceptor.h。
+-- 1. 先看当前头文件所在目录，按 include 的相对路径查找。
 -- 2. 再看 src/ 根目录。例如 "globalmacros.h" 这种位于 src/ 根下的公共头。
 -- 3. 最后才退化成 basename 查找，而且只在该 basename 唯一时允许。这个分支只是兼容一些历史写法，不应成为主路径。
 local function resolve_public_header_entry(manifest, header, include_text)
-    local current_dir_candidate = normalize_path(path.join(path.directory(header), include_text))
+    local current_dir_candidate = path.absolute(path.join(path.directory(header), include_text))
     if os.isfile(current_dir_candidate) then
         local entry = manifest.by_source[current_dir_candidate]
         if entry then
@@ -96,7 +90,7 @@ local function resolve_public_header_entry(manifest, header, include_text)
         end
     end
 
-    local source_root_candidate = normalize_path(path.join("src", include_text))
+    local source_root_candidate = path.absolute(path.join("src", include_text))
     if os.isfile(source_root_candidate) then
         local entry = manifest.by_source[source_root_candidate]
         if entry then
